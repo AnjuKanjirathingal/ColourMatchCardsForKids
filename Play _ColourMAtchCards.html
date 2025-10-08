@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Color Match Cards</title>
+    <style>
+        body {
+            font-family: 'Comic Sans MS', cursive;
+            background-color: #f1f8e9;
+            margin: 0;
+            position: relative;
+        }
+
+        .header {
+            background-color: #aed581;
+            color: white;
+            padding: 20px;
+            font-size: 26px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .top-right {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            background-color: rgba(255, 255, 255, 0.85);
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .timer {
+            display: flex;
+            align-items: center;
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+
+        .timer img {
+            width: 30px;
+            height: 30px;
+            margin-right: 8px;
+        }
+
+        .stars {
+            font-size: 18px;
+            color: #333;
+        }
+
+        .game-area {
+            margin: 70px auto 30px auto;
+            max-width: 600px;
+            display: grid;
+            grid-template-columns: repeat(4, 100px);
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .card {
+            width: 100px;
+            height: 100px;
+            background-color: #c8e6c9;
+            border-radius: 10px;
+            box-shadow: 2px 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .card.flipped {
+            font-size: 20px;
+            color: white;
+            font-weight: bold;
+        }
+
+        .timer.low-time {
+            animation: pulse 1s infinite;
+            color: red;
+            font-weight: bold;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .message {
+            display: none;
+            text-align: center;
+            font-size: 28px;
+            font-weight: bold;
+            color: #2e7d32;
+            margin-top: 20px;
+        }
+
+        .play-again {
+            display: none;
+            margin: 20px auto;
+            padding: 10px 20px;
+            font-size: 18px;
+            background-color: #81c784;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .play-again:hover {
+            background-color: #66bb6a;
+        }
+    </style>
+</head>
+<body>
+<!-- Add these inside the <body> tag -->
+<audio id="beepSound" src="https://www.soundjay.com/button/beep-07.wav" preload="auto"></audio>
+<audio id="winSound" src="https://www.soundjay.com/human/cheering-01.mp3" preload="auto"></audio>
+<audio id="woowSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_6742d90dd6.mp3?filename=wooow-100277.mp3" preload="auto"></audio>
+<audio id="clapSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_4e58a61d44.mp3?filename=kids-cheering-7056.mp3" preload="auto"></audio>
+
+<div class="header">🃏 Color Match Cards</div>
+
+<div class="top-right">
+    <div class="timer" id="timerContainer">
+        <img src="https://i.gifer.com/XOsX.gif" alt="Alarm Clock" />
+        <span id="timerDisplay">⏱ Time left: 30s</span>
+    </div>
+    <div class="stars" id="starCounter">⭐ Stars: 0</div>
+</div>
+
+<div class="message" id="messageBox">Game Over!</div>
+<button class="play-again" id="playAgainBtn" onclick="window.location.reload()">🔁 Play Again</button>
+
+<div class="game-area" id="gameArea"></div>
+
+
+<!-- Confetti Library -->
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<script>
+    const colors = ["red", "blue", "yellow", "green"];
+    let cards = [...colors, ...colors];
+    let flipped = [];
+    let stars = 0;
+    let timer;
+    let timeLeft = 30;
+    let gameOver = false;
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function createCards() {
+        const gameArea = document.getElementById("gameArea");
+        shuffle(cards);
+
+        cards.forEach((color, index) => {
+            const card = document.createElement("div");
+            card.className = "card";
+            card.dataset.color = color;
+            card.dataset.index = index;
+
+            card.addEventListener("click", () => flipCard(card));
+            gameArea.appendChild(card);
+        });
+
+        startTimer();
+    }
+
+    function flipCard(card) {
+        if (gameOver || flipped.length >= 2 || card.classList.contains("matched") || card.classList.contains("flipped")) return;
+
+        card.classList.add("flipped");
+        card.style.backgroundColor = card.dataset.color;
+        card.innerText = card.dataset.color;
+        flipped.push(card);
+
+        if (flipped.length === 2) {
+            setTimeout(checkMatch, 800);
+        }
+    }
+
+    function checkMatch() {
+        const [card1, card2] = flipped;
+
+        if (card1.dataset.color === card2.dataset.color) {
+            card1.classList.add("matched");
+            card2.classList.add("matched");
+            stars++;
+            document.getElementById("starCounter").innerText = "⭐ Stars: " + stars;
+            speak("Good job!");
+        } else {
+            resetFlippedCard(card1);
+            resetFlippedCard(card2);
+            speak("Try again!");
+        }
+
+        flipped = [];
+
+        if (document.querySelectorAll(".matched").length === cards.length) {
+            clearInterval(timer);
+            gameOver = true;
+            winCelebration();
+            showEndMessage("🎉 You matched all cards!");
+        }
+    }
+
+    function resetFlippedCard(card) {
+        card.classList.remove("flipped");
+        card.style.backgroundColor = "#c8e6c9";
+        card.innerText = "";
+    }
+
+    function startTimer() {
+        updateTimer();
+
+        timer = setInterval(() => {
+            timeLeft--;
+            updateTimer();
+
+            if (timeLeft <= 5) {
+                document.getElementById("timerContainer").classList.add("low-time");
+                document.getElementById("beepSound").play().catch(() => {});
+            }
+
+            if (timeLeft === 0) {
+                clearInterval(timer);
+                gameOver = true;
+                speak("Time's up!");
+                showEndMessage("⏳ Time's up! Try again!");
+            }
+        }, 1000);
+    }
+
+    function updateTimer() {
+        document.getElementById("timerDisplay").innerText = `⏱ Time left: ${timeLeft}s`;
+    }
+
+    function showEndMessage(text) {
+        document.getElementById("messageBox").innerText = text;
+        document.getElementById("messageBox").style.display = "block";
+        document.getElementById("playAgainBtn").style.display = "block";
+    }
+
+    function speak(text) {
+        const msg = new SpeechSynthesisUtterance(text);
+        window.speechSynthesis.speak(msg);
+    }
+
+
+    window.onload = createCards;
+    
+    function winCelebration() {
+    const sounds = [
+        document.getElementById("winSound"),
+        document.getElementById("woowSound"),
+        document.getElementById("clapSound")
+    ];
+    const randomSound = sounds[Math.floor(Math.random() * sounds.length)];
+    randomSound.play().catch(() => {});
+
+    confetti({
+        particleCount: 150,
+        spread: 100,
+        origin: { y: 0.6 }
+    });
+
+    speak("Awesome! You did it!");
+}
+document.getElementById("clapSound").play().catch(err => {
+    console.log("Audio play blocked:", err);
+});
+</script>
+
+</body>
+</html>
